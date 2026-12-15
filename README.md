@@ -17,12 +17,12 @@
 
 ## 部署（飞牛）
 
-### 第 1 步：建 Trakt 应用（拿 Client ID / Secret）
+### 第 1 步：建 Trakt 应用（拿 Client ID，新应用无 Secret）
 
 1. 登录 Trakt，打开 https://trakt.tv/oauth/applications ，点 **New Application**
 2. Name 随便填，如 `Lumora Sync`
 3. Redirect URI 填：`urn:ietf:wg:oauth:2.0:oob`
-4. 保存，复制 **Client ID** 和 **Client Secret**
+4. 保存，复制 **Client ID**（新应用走 PKCE，没有 Client Secret，正常）
    （如果 Trakt 不让你建应用，把页面截图发我，我再想办法）
 
 ### 第 2 步：填 docker-compose.yml
@@ -31,7 +31,7 @@
 
 - `LUMORA_API_KEY`：Lumora 管理控制台 → 系统 → API 密钥，创建一个填进去
 - `LUMORA_USERNAME`：你的 Lumora 用户名（只同步你自己的，不同步其他用户）
-- `TRAKT_CLIENT_ID` / `TRAKT_CLIENT_SECRET`：第 1 步拿到的
+- `TRAKT_CLIENT_ID`：第 1 步拿到的；`TRAKT_CLIENT_SECRET` 新应用没有（PKCE）就留空，老应用有才填
 - `LUMORA_URL` 一般不用改（飞牛本机 18096 端口）；改过 Lumora 端口才改
 
 密钥只填在你自己 NAS 的这个文件里，不要发到聊天里。
