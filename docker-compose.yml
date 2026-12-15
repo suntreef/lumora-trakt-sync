@@ -1,24 +1,35 @@
 services:
   lumora-trakt-sync:
-    build: .
+    # 直接拉取已构建好的镜像，不用下载源码、不用本地构建
+    image: ghcr.io/suntreef/lumora-trakt-sync:latest
+    # 如果你想自己改代码再构建，把上面 image 一行注释掉，改用下面这行：
+    # build: .
     container_name: lumora-trakt-sync
     restart: unless-stopped
     extra_hosts:
-      - "host.docker.internal:host-gateway"   # 让容器能访问飞牛本机上的 Lumora
+      - "host.docker.internal:host-gateway"   # 让容器能访问飞牛/NAS 本机上的 Lumora
     environment:
-      # Lumora 地址：飞牛本机默认端口 18096；改过端口/不在本机就改这里
+      # 时区：固定北京时间，日志时间才对得上
+      TZ: "Asia/Shanghai"
+      # Lumora 地址：和本服务在同一台 NAS 上时不用改（默认端口 18096）
+      # Lumora 在别的机器/改过端口，就改成 http://那台机器IP:端口 或你的域名
       LUMORA_URL: "http://host.docker.internal:18096"
-      # Lumora 管理控制台 → 系统 → API 密钥，创建一个填这里（不要发到聊天里）
+      # Lumora API 密钥：Lumora 管理控制台 → 系统 → API 密钥，创建一个填这里
+      # 只填在你自己机器的这个文件里，不要发给任何人、不要提交到 GitHub
       LUMORA_API_KEY: "填你的Lumora_API密钥"
-      # 只同步这个 Lumora 用户的已看/播放（填你的 Lumora 用户名）
+      # 只同步这个 Lumora 用户的已看/播放（填你的 Lumora 用户名，别填错成别人的）
       LUMORA_USERNAME: "填你的Lumora用户名"
-      # Trakt 应用的 Client ID / Secret（trakt.tv/oauth/applications 创建）
+      # Trakt 应用 Client ID：在 https://trakt.tv/oauth/applications 创建应用后复制
       TRAKT_CLIENT_ID: "填Trakt_Client_ID"
-      TRAKT_CLIENT_SECRET: "填Trakt_Client_Secret"
-      # 1=预览模式（只生成 data/preview.json，不推 Trakt）；确认预览没问题后改 0
+      # Trakt 新应用没有 Client Secret（走 PKCE），留空即可；老应用有才填
+      TRAKT_CLIENT_SECRET: ""
+      # 1=预览模式（只生成 data/preview.json，不往 Trakt 推任何东西）
+      # 先用 1 跑一轮，确认数量对了，再改成 0 正式同步
       DRY_RUN: "1"
-      # 1=播放时实时 scrobble 到 Trakt（正在看/暂停/看完）；历史扫描兜底不受影响
+      # 1=播放时实时 scrobble 到 Trakt（正在看/暂停/看完）；0=只靠定时扫描补
       SCROBBLE: "1"
+      # 扫描补漏间隔（秒），默认 300 = 每 5 分钟扫一遍已看列表
       SCAN_INTERVAL_SECONDS: "300"
     volumes:
+      # 同步状态、Trakt 授权 token、预览文件都存在这里，备份时带上这个文件夹
       - ./data:/data
