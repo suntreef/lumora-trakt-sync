@@ -1,0 +1,24 @@
+services:
+  lumora-trakt-sync:
+    build: .
+    container_name: lumora-trakt-sync
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # 让容器能访问飞牛本机上的 Lumora
+    environment:
+      # Lumora 地址：飞牛本机默认端口 18096；改过端口/不在本机就改这里
+      LUMORA_URL: "http://host.docker.internal:18096"
+      # Lumora 管理控制台 → 系统 → API 密钥，创建一个填这里（不要发到聊天里）
+      LUMORA_API_KEY: "填你的Lumora_API密钥"
+      # 只同步这个 Lumora 用户的已看/播放（填你的 Lumora 用户名）
+      LUMORA_USERNAME: "填你的Lumora用户名"
+      # Trakt 应用的 Client ID / Secret（trakt.tv/oauth/applications 创建）
+      TRAKT_CLIENT_ID: "填Trakt_Client_ID"
+      TRAKT_CLIENT_SECRET: "填Trakt_Client_Secret"
+      # 1=预览模式（只生成 data/preview.json，不推 Trakt）；确认预览没问题后改 0
+      DRY_RUN: "1"
+      # 1=播放时实时 scrobble 到 Trakt（正在看/暂停/看完）；历史扫描兜底不受影响
+      SCROBBLE: "1"
+      SCAN_INTERVAL_SECONDS: "300"
+    volumes:
+      - ./data:/data
