@@ -155,10 +155,10 @@ class Trakt:
         self._device_flow()
     def _refresh(self):
         if not self.tok.get("refresh_token"): return False
-        s, d = http("POST", "https://api.trakt.tv/oauth/token", {}, {
-            "refresh_token": self.tok["refresh_token"], "client_id": TRAKT_ID,
-            "client_secret": TRAKT_SECRET, "redirect_uri": "urn:ietf:wg:oauth:2.0:oob",
-            "grant_type": "refresh_token"})
+        body = {"refresh_token": self.tok["refresh_token"], "client_id": TRAKT_ID,
+                "redirect_uri": "urn:ietf:wg:oauth:2.0:oob", "grant_type": "refresh_token"}
+        if TRAKT_SECRET: body["client_secret"] = TRAKT_SECRET  # PKCE 新应用无 Secret，不带此字段
+        s, d = http("POST", "https://api.trakt.tv/oauth/token", {}, body)
         if s == 200 and d.get("access_token"):
             self.tok = d; self._save(); log("Trakt token 已刷新"); return True
         log("Trakt token 刷新失败，重新走设备授权:", s); return False
@@ -172,8 +172,9 @@ class Trakt:
         interval, deadline = int(d.get("interval", 5)), time.time() + int(d.get("expires_in", 600))
         while time.time() < deadline:
             time.sleep(interval)
-            s, t = http("POST", "https://api.trakt.tv/oauth/device/token", {}, {
-                "code": d["device_code"], "client_id": TRAKT_ID, "client_secret": TRAKT_SECRET})
+            body = {"code": d["device_code"], "client_id": TRAKT_ID}
+            if TRAKT_SECRET: body["client_secret"] = TRAKT_SECRET
+            s, t = http("POST", "https://api.trakt.tv/oauth/device/token", {}, body)
             if s == 200 and t.get("access_token"):
                 self.tok = t; self._save(); log("Trakt 授权成功 ✅"); return
             if s == 429: interval += 5
@@ -275,8 +276,7 @@ def scrobble_body(item, user_id, progress):
     return None
 
 def main():
-    missing = [n for n, v in (("LUMORA_API_KEY", LUMORA_KEY), ("TRAKT_CLIENT_ID", TRAKT_ID),
-                              ("TRAKT_CLIENT_SECRET", TRAKT_SECRET)) if not v]
+    missing = [n for n, v in (("LUMORA_API_KEY", LUMORA_KEY), ("TRAKT_CLIENT_ID", TRAKT_ID)) if not v]
     if missing: log("缺少配置:", ", ".join(missing), "——填好 docker-compose.yml 再重启"); sys.exit(1)
     user = resolve_user()
     log(f"Lumora 用户: {user.get('Name')}  DRY_RUN={DRY_RUN}  SCROBBLE={SCROBBLE}")
