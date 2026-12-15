@@ -66,7 +66,8 @@ def played_items(user_id):
     while True:
         page = lumora(f"Users/{user_id}/Items", {
             "Recursive": "true", "IncludeItemTypes": "Movie,Episode",
-            "Filters": "IsPlayed", "Fields": "ProviderIds",
+            "Filters": "IsPlayed",
+            "Fields": "ProviderIds,SeriesName,ParentIndexNumber,IndexNumber",
             "EnableUserData": "true", "StartIndex": start, "Limit": 500,
             "SortBy": "DatePlayed", "SortOrder": "Ascending"})
         batch = page.get("Items", []) if isinstance(page, dict) else []
@@ -77,11 +78,29 @@ def played_items(user_id):
 _series_cache = {}
 def series_ids(user_id, series_id):
     if series_id not in _series_cache:
-        try:
-            it = lumora(f"Users/{user_id}/Items/{series_id}", {"Fields": "ProviderIds"})
-            _series_cache[series_id] = clean_ids(it.get("ProviderIds"))
-        except Exception as e:
-            log("取剧集 ProviderIds 失败:", series_id, e); _series_cache[series_id] = {}
+        ids, errors = {}, []
+        attempts = [
+            (f"Users/{user_id}/Items/{series_id}", {"Fields": "ProviderIds"}, False),
+            (f"Users/{user_id}/Items",
+             {"Ids": series_id, "Fields": "ProviderIds"}, True),
+            (f"Items/{series_id}", {"Fields": "ProviderIds"}, False),
+        ]
+        for path, params, is_list in attempts:
+            try:
+                resp = lumora(path, params)
+                if is_list:
+                    batch = resp.get("Items", []) if isinstance(resp, dict) else []
+                    it = batch[0] if batch else {}
+                else:
+                    it = resp if isinstance(resp, dict) else {}
+                ids = clean_ids(it.get("ProviderIds"))
+                if ids: break
+                errors.append(f"{path}: 无 ProviderIds")
+            except Exception as e:
+                errors.append(f"{path}: {e}")
+        if not ids:
+            log("取剧集 ProviderIds 失败（已试全部端点）:", series_id, "; ".join(errors))
+        _series_cache[series_id] = ids
     return _series_cache[series_id]
 
 def clean_ids(p):
